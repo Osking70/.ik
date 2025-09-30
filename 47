@@ -1,0 +1,182 @@
+if game.Players.LocalPlayer:FindFirstChild("AimbotGUI_Holder") then
+    return
+end
+
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local localPlayer = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+local aimbotEnabled = false
+local targets = {}
+local currentTargetIndex = 1
+
+local guiHolder = Instance.new("ScreenGui")
+guiHolder.Name = "AimbotGUI_Holder"
+guiHolder.ResetOnSpawn = false
+guiHolder.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 200, 0, 100)
+mainFrame.Position = UDim2.new(0.5, -100, 0.1, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+mainFrame.BorderColor3 = Color3.fromRGB(85, 85, 125)
+mainFrame.BorderSizePixel = 2
+mainFrame.Draggable = true
+mainFrame.Active = true
+mainFrame.Visible = false
+mainFrame.Parent = guiHolder
+
+local aimButton = Instance.new("TextButton")
+aimButton.Name = "AimButton"
+aimButton.Size = UDim2.new(0, 120, 0, 40)
+aimButton.Position = UDim2.new(0.5, -60, 0.5, -20)
+aimButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+aimButton.BorderColor3 = Color3.fromRGB(255, 255, 255)
+aimButton.BorderSizePixel = 1
+aimButton.Text = "تصويب"
+aimButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+aimButton.Font = Enum.Font.SourceSansBold
+aimButton.TextSize = 18
+aimButton.Parent = mainFrame
+
+local targetLabel = Instance.new("TextLabel")
+targetLabel.Name = "TargetLabel"
+targetLabel.Size = UDim2.new(1, -20, 0, 30)
+targetLabel.Position = UDim2.new(0, 10, 0, 0)
+targetLabel.BackgroundTransparency = 1
+targetLabel.Text = "لا يوجد هدف"
+targetLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+targetLabel.Font = Enum.Font.SourceSans
+targetLabel.TextSize = 16
+targetLabel.TextXAlignment = Enum.TextXAlignment.Center
+targetLabel.Parent = mainFrame
+
+local nextButton = Instance.new("TextButton")
+nextButton.Name = "NextButton"
+nextButton.Size = UDim2.new(0, 30, 0, 30)
+nextButton.Position = UDim2.new(1, -40, 0.5, 15)
+nextButton.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+nextButton.BorderColor3 = Color3.fromRGB(255, 255, 255)
+nextButton.BorderSizePixel = 1
+nextButton.Text = ">"
+nextButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+nextButton.Font = Enum.Font.SourceSansBold
+nextButton.TextSize = 20
+nextButton.Parent = mainFrame
+
+local prevButton = Instance.new("TextButton")
+prevButton.Name = "PrevButton"
+prevButton.Size = UDim2.new(0, 30, 0, 30)
+prevButton.Position = UDim2.new(0, 10, 0.5, 15)
+prevButton.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+prevButton.BorderColor3 = Color3.fromRGB(255, 255, 255)
+prevButton.BorderSizePixel = 1
+prevButton.Text = "<"
+prevButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+prevButton.Font = Enum.Font.SourceSansBold
+prevButton.TextSize = 20
+prevButton.Parent = mainFrame
+
+local toggleButton = Instance.new("TextButton")
+toggleButton.Name = "ToggleButton"
+toggleButton.Size = UDim2.new(0, 120, 0, 30)
+toggleButton.Position = UDim2.new(0, 10, 0, 10)
+toggleButton.BackgroundColor3 = Color3.fromRGB(50, 100, 200)
+toggleButton.Text = "إظهار/إخفاء"
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.Font = Enum.Font.SourceSansBold
+toggleButton.TextSize = 14
+toggleButton.Parent = guiHolder
+
+guiHolder.Parent = playerGui
+
+function updateTargets()
+    targets = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= localPlayer and player.Character and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
+            table.insert(targets, player)
+        end
+    end
+end
+
+function updateTargetLabel()
+    if #targets > 0 and targets[currentTargetIndex] then
+        targetLabel.Text = targets[currentTargetIndex].Name
+    else
+        targetLabel.Text = "لا يوجد هدف"
+    end
+end
+
+function switchTarget(direction)
+    updateTargets()
+    if #targets == 0 then
+        currentTargetIndex = 1
+        updateTargetLabel()
+        return
+    end
+    currentTargetIndex = currentTargetIndex + direction
+    if currentTargetIndex > #targets then
+        currentTargetIndex = 1
+    elseif currentTargetIndex < 1 then
+        currentTargetIndex = #targets
+    end
+    updateTargetLabel()
+end
+
+toggleButton.MouseButton1Click:Connect(function()
+    mainFrame.Visible = not mainFrame.Visible
+end)
+
+aimButton.MouseButton1Click:Connect(function()
+    aimbotEnabled = not aimbotEnabled
+    if aimbotEnabled then
+        aimButton.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+        updateTargets()
+        updateTargetLabel()
+    else
+        aimButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    end
+end)
+
+nextButton.MouseButton1Click:Connect(function()
+    switchTarget(1)
+end)
+
+prevButton.MouseButton1Click:Connect(function()
+    switchTarget(-1)
+end)
+
+RunService:BindToRenderStep("AimbotCamera", Enum.RenderPriority.Camera.Value, function()
+    if not aimbotEnabled or #targets == 0 then return end
+
+    local character = localPlayer.Character
+    local humanoidRootPart = character and character:FindFirstChild("HumanoidRootPart")
+    if not humanoidRootPart then return end
+
+    local targetPlayer = targets[currentTargetIndex]
+    if not (targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("Head") and targetPlayer.Character.Humanoid.Health > 0) then
+        updateTargets()
+        if #targets > 0 and currentTargetIndex > #targets then
+            currentTargetIndex = 1
+        end
+        updateTargetLabel()
+        return
+    end
+
+    local playerRootPos = humanoidRootPart.Position
+    local targetHeadPos = targetPlayer.Character.Head.Position
+
+    local directionToTarget = (targetHeadPos - playerRootPos).Unit
+    local cameraOffsetBehind = directionToTarget * -14
+    local cameraOffsetAbove = Vector3.new(0, 4, 0)
+    
+    local desiredCameraPosition = playerRootPos + cameraOffsetBehind + cameraOffsetAbove
+    
+    camera.CFrame = CFrame.new(desiredCameraPosition, targetHeadPos)
+end)
+
+print("تم تحميل نسخة الكاميرا المحسنة.")
